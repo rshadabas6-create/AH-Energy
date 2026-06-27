@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AHENERG - نظام إدارة المشتركين والفواتير</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background:#f0f2f5; padding:15px; color: #333; }
+        .container { max-width:900px; margin:auto; background:white; border-radius:28px; padding:20px; box-shadow:0 10px 25px rgba(0,0,0,0.05); }
+        
+        /* Logo & Header */
+        .logo { text-align: center; margin-bottom: 20px; padding: 15px 0; border-bottom: 2px solid #f0f2f5; }
+        .logo svg { width: 60px; height: 60px; display: inline-block; vertical-align: middle; }
+        .logo-text { display: inline-block; vertical-align: middle; font-size: 32px; font-weight: 900; color: #1e3c72; letter-spacing: 2px; margin-right: 10px; }
+        .logo-text span { color: #f39c12; }
+        
+        /* Tabs Navigation */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; background: #e9ecef; padding: 5px; border-radius: 15px; }
+        .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; background: none; font-weight: bold; cursor: pointer; transition: 0.3s; color: #666; }
+        .tab-btn.active { background: white; color: #1e3c72; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .tab-content { display: none; animation: fadeIn 0.4s; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1, h2 { color:#1e3c72; text-align:center; }
+        h2 { font-size:20px; margin:20px 0 15px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        
+        /* Forms */
+        .form-group { margin-bottom:15px; }
+        label { display:block; font-weight:bold; margin-bottom:5px; font-size:14px; color: #555; }
+        input, select, button { width:100%; padding:14px; border-radius:12px; border:1px solid #ddd; font-size:16px; outline: none; transition: 0.3s; }
+        input:focus { border-color: #1e3c72; box-shadow: 0 0 0 3px rgba(30, 60, 114, 0.1); }
+        button { background:#1e3c72; color:white; font-weight:bold; border:none; cursor:pointer; margin-top:8px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        button:hover { background:#0f2b4f; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        
+        .btn-secondary { background: #6c757d; }
+        .btn-success { background: #28a745; }
+        .btn-danger { background: #dc3545; }
+        .btn-info { background: #17a2b8; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn-sms { background: #007bff; }
+
+        /* Tables & Lists */
+        .card { background:#f9f9f9; border-radius:20px; padding:18px; margin-bottom:20px; border:1px solid #eee; transition: 0.3s; }
+        .card:hover { box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .card-header { display:flex; justify-content:space-between; border-bottom:1px solid #eee; padding-bottom:10px; margin-bottom:10px; font-weight: bold; }
+        .card-body { font-size: 15px; line-height: 1.6; }
+        .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:15px; }
+        .actions button { flex:1; min-width:80px; padding:10px; border-radius:10px; font-size:13px; margin-top: 0; }
+        
+        .summary { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; padding:20px; border-radius:20px; margin-bottom:20px; text-align:center; box-shadow: 0 10px 20px rgba(30, 60, 114, 0.2); }
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px; }
+        .summary-item { background: rgba(255,255,255,0.1); padding: 10px; border-radius: 12px; }
+        .summary-label { font-size: 12px; opacity: 0.8; }
+        .summary-value { font-size: 18px; font-weight: bold; }
+
+        .top-actions { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-bottom:20px; }
+        
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .status-paid { background: #d4edda; color: #155724; }
+        .status-unpaid { background: #f8d7da; color: #721c24; }
+
+        /* Subscriber List Styles */
+        .sub-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #fff; border: 1px solid #eee; border-radius: 15px; margin-bottom: 10px; }
+        .sub-info { flex: 1; }
+        .sub-name { font-weight: bold; font-size: 16px; color: #1e3c72; }
+        .sub-meta { font-size: 13px; color: #777; margin-top: 4px; }
+        .sub-actions { display: flex; gap: 5px; }
+        .sub-actions button { width: auto; padding: 8px 12px; margin-top: 0; }
+
+        @media print {
+            body { background:white; padding:0; margin:0; }
+            .container, .tabs, .top-actions, form, h2, .actions, .no-print { display:none !important; }
+            #billsList { display: block !important; }
+            .bill-print-area { display: block !important; width: 80mm; margin: 0 auto; font-family: 'Courier New', monospace; }
+        }
+
+        /* SMS Preview Box */
+        .sms-preview { background: #f1f3f5; border-right: 4px solid #007bff; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; margin-top: 10px; direction: rtl; text-align: right; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="logo">
+        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M50 10 L20 55 L45 55 L35 90 L80 40 L50 40 L60 10 L50 10Z" fill="#F39C12" stroke="#1E3C72" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="50" cy="50" r="45" stroke="#1E3C72" stroke-width="4" fill="none"/>
+        </svg>
+        <span class="logo-text"><span>⚡</span>AHENERG</span>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('bills-tab')">📊 الفواتير</button>
+        <button class="tab-btn" onclick="showTab('subscribers-tab')">👥 المشتركين</button>
+        <button class="tab-btn" onclick="showTab('settings-tab')">⚙️ الإعدادات</button>
+    </div>
+
+    <!-- Bills Tab -->
+    <div id="bills-tab" class="tab-content active">
+        <div class="summary" id="summary">
+            <div class="summary-label">إجمالي المستحقات المعلقة</div>
+            <div class="summary-value" id="total-unpaid-val">0 ريال</div>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="summary-label">المحصل</div>
+                    <div class="summary-value" id="total-paid-val">0 ريال</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-label">عدد الفواتير</div>
+                    <div class="summary-value" id="total-bills-count">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="top-actions">
+            <button onclick="printAllBills()" class="btn-success">🖨️ طباعة الكل</button>
+            <button onclick="exportToExcel()" class="btn-info">📎 Excel</button>
+            <button onclick="deleteAllBills()" class="btn-danger">🗑️ حذف الكل</button>
+        </div>
+
+        <h2>➕ إضافة فاتورة جديدة</h2>
+        <form id="billForm">
+            <div class="form-group">
+                <label>اختر المشترك</label>
+                <select id="bill-subscriber" required onchange="onSubscriberChange()">
+                    <option value="">-- اختر مشترك --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>رقم العداد / الشقة</label>
+                <input type="text" id="bill-meter" readonly placeholder="سيظهر تلقائياً">
+            </div>
+            <div class="form-group">
+                <label>القراءة السابقة (kW)</label>
+                <input type="number" id="prevReading" required step="0.1">
+            </div>
+            <div class="form-group">
+                <label>القراءة الحالية (kW)</label>
+                <input type="number" id="currReading" required step="0.1">
+            </div>
+            <div class="form-group">
+                <label>سعر الكيلوواط (ريال)</label>
+                <input type="number" id="pricePerKwh" value="260" required>
+            </div>
+            <button type="submit">💾 حفظ وإصدار الفاتورة</button>
+        </form>
+
+        <h2>📋 الفواتير الأخيرة</h2>
+        <div id="billsList"></div>
+    </div>
+
+    <!-- Subscribers Tab -->
+    <div id="subscribers-tab" class="tab-content">
+        <h2>👥 إدارة المشتركين</h2>
+        <form id="subscriberForm" style="margin-bottom: 30px; background: #f8f9fa; padding: 15px; border-radius: 15px;">
+            <input type="hidden" id="sub-edit-id">
+            <div class="form-group">
+                <label>اسم المشترك</label>
+                <input type="text" id="sub-name" required placeholder="مثال: محمد علي">
+            </div>
+            <div class="form-group">
+                <label>رقم العداد / الشقة</label>
+                <input type="text" id="sub-meter" required placeholder="مثال: 101">
+            </div>
+            <div class="form-group">
+                <label>رقم الجوال</label>
+                <input type="tel" id="sub-phone" required placeholder="مثال: 777123456">
+            </div>
+            <div class="form-group">
+                <label>آخر قراءة (اختياري)</label>
+                <input type="number" id="sub-last-reading" value="0" step="0.1">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" id="sub-submit-btn" class="btn-success">➕ إضافة مشترك</button>
+                <button type="button" id="sub-cancel-btn" class="btn-secondary" style="display:none;" onclick="resetSubForm()">إلغاء</button>
+            </div>
+        </form>
+
+        <div id="subscribersList"></div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div id="settings-tab" class="tab-content">
+        <h2>⚙️ الإعدادات العامة</h2>
+        <div class="card">
+            <div class="form-group">
+                <label>اسم المنشأة</label>
+                <input type="text" id="setting-company-name" value="AHENERG">
+            </div>
+            <div class="form-group">
+                <label>سعر الكيلوواط الافتراضي</label>
+                <input type="number" id="setting-default-price" value="260">
+            </div>
+            <div class="form-group">
+                <label>رسوم الخدمة الثابتة</label>
+                <input type="number" id="setting-service-fee" value="0">
+            </div>
+            <button onclick="saveSettings()" class="btn-success">💾 حفظ الإعدادات</button>
+        </div>
+        
+        <div class="card" style="border-top: 4px solid #dc3545;">
+            <h3>⚠️ منطقة الخطر</h3>
+            <p style="font-size: 13px; color: #666; margin: 10px 0;">سيتم مسح جميع البيانات المخزنة نهائياً.</p>
+            <button onclick="resetEverything()" class="btn-danger">🧹 مسح كافة البيانات والمشتركين</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data Storage
+    let bills = JSON.parse(localStorage.getItem('ah_bills')) || [];
+    let subscribers = JSON.parse(localStorage.getItem('ah_subscribers')) || [];
+    let settings = JSON.parse(localStorage.getItem('ah_settings')) || {
+        companyName: 'AHENERG',
+        defaultPrice: 260,
+        serviceFee: 0
+    };
+    let nextBillId = localStorage.getItem('ah_nextBillId') ? parseInt(localStorage.getItem('ah_nextBillId')) : 1;
+
+    // Initialize
+    function init() {
+        updateSubscriberSelect();
+        renderSubscribers();
+        renderBills();
+        updateSummary();
+        loadSettings();
+    }
+
+    // Navigation
+    function showTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    // Settings Management
+    function loadSettings() {
+        document.getElementById('setting-company-name').value = settings.companyName;
+        document.getElementById('setting-default-price').value = settings.defaultPrice;
+        document.getElementById('setting-service-fee').value = settings.serviceFee;
+        document.getElementById('pricePerKwh').value = settings.defaultPrice;
+    }
+
+    function saveSettings() {
+        settings.companyName = document.getElementById('setting-company-name').value;
+        settings.defaultPrice = parseFloat(document.getElementById('setting-default-price').value);
+        settings.serviceFee = parseFloat(document.getElementById('setting-service-fee').value);
+        localStorage.setItem('ah_settings', JSON.stringify(settings));
+        alert('تم حفظ الإعدادات بنجاح');
+        location.reload();
+    }
+
+    // Subscriber Management
+    function renderSubscribers() {
+        const list = document.getElementById('subscribersList');
+        list.innerHTML = '';
+        if (subscribers.length === 0) {
+            list.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">لا يوجد مشتركين مضافين حالياً.</p>';
+            return;
+        }
+        subscribers.forEach(sub => {
+            const div = document.createElement('div');
+            div.className = 'sub-item';
+            div.innerHTML = `
+                <div class="sub-info">
+                    <div class="sub-name">${sub.name}</div>
+                    <div class="sub-meta">عداد: ${sub.meter} | جوال: ${sub.phone}</div>
+                </div>
+                <div class="sub-actions">
+                    <button class="btn-warning" onclick="editSubscriber('${sub.id}')">✏️</button>
+                    <button class="btn-danger" onclick="deleteSubscriber('${sub.id}')">🗑️</button>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function updateSubscriberSelect() {
+        const select = document.getElementById('bill-subscriber');
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">-- اختر مشترك --</option>';
+        subscribers.forEach(sub => {
+            const opt = document.createElement('option');
+            opt.value = sub.id;
+            opt.textContent = sub.name;
+            select.appendChild(opt);
+        });
+        select.value = currentVal;
+    }
+
+    function onSubscriberChange() {
+        const subId = document.getElementById('bill-subscriber').value;
+        const sub = subscribers.find(s => s.id === subId);
+        if (sub) {
+            document.getElementById('bill-meter').value = sub.meter;
+            document.getElementById('prevReading').value = sub.lastReading || 0;
+        } else {
+            document.getElementById('bill-meter').value = '';
+            document.getElementById('prevReading').value = '';
+        }
+    }
+
+    document.getElementById('subscriberForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const id = document.getElementById('sub-edit-id').value;
+        const name = document.getElementById('sub-name').value.trim();
+        const meter = document.getElementById('sub-meter').value.trim();
+        const phone = document.getElementById('sub-phone').value.trim();
+        const lastReading = parseFloat(document.getElementById('sub-last-reading').value) || 0;
+
+        if (id) {
+            const index = subscribers.findIndex(s => s.id === id);
+            subscribers[index] = { ...subscribers[index], name, meter, phone, lastReading };
+        } else {
+            subscribers.push({
+                id: Date.now().toString(),
+                name, meter, phone, lastReading
+            });
+        }
+        
+        localStorage.setItem('ah_subscribers', JSON.stringify(subscribers));
+        resetSubForm();
+        renderSubscribers();
+        updateSubscriberSelect();
+        alert('تم حفظ بيانات المشترك');
+    });
+
+    function editSubscriber(id) {
+        const sub = subscribers.find(s => s.id === id);
+        if (!sub) return;
+        document.getElementById('sub-edit-id').value = sub.id;
+        document.getElementById('sub-name').value = sub.name;
+        document.getElementById('sub-meter').value = sub.meter;
+        document.getElementById('sub-phone').value = sub.phone;
+        document.getElementById('sub-last-reading').value = sub.lastReading;
+        document.getElementById('sub-submit-btn').textContent = '💾 تحديث البيانات';
+        document.getElementById('sub-cancel-btn').style.display = 'block';
+        showTab('subscribers-tab');
+        window.scrollTo(0, 0);
+    }
+
+    function resetSubForm() {
+        document.getElementById('subscriberForm').reset();
+        document.getElementById('sub-edit-id').value = '';
+        document.getElementById('sub-submit-btn').textContent = '➕ إضافة مشترك';
+        document.getElementById('sub-cancel-btn').style.display = 'none';
+    }
+
+    function deleteSubscriber(id) {
+        if (confirm('هل أنت متأكد من حذف هذا المشترك؟ سيتم الاحتفاظ بفواتيره القديمة.')) {
+            subscribers = subscribers.filter(s => s.id !== id);
+            localStorage.setItem('ah_subscribers', JSON.stringify(subscribers));
+            renderSubscribers();
+            updateSubscriberSelect();
+        }
+    }
+
+    // Bill Management
+    function updateSummary() {
+        let totalUnpaid = bills.filter(b => !b.paid).reduce((sum, b) => sum + b.totalAmount, 0);
+        let totalPaid = bills.filter(b => b.paid).reduce((sum, b) => sum + b.totalAmount, 0);
+        
+        document.getElementById('total-unpaid-val').textContent = totalUnpaid.toLocaleString() + ' ريال';
+        document.getElementById('total-paid-val').textContent = totalPaid.toLocaleString() + ' ريال';
+        document.getElementById('total-bills-count').textContent = bills.length;
+    }
+
+    document.getElementById('billForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const subId = document.getElementById('bill-subscriber').value;
+        const sub = subscribers.find(s => s.id === subId);
+        if (!sub) { alert('الرجاء اختيار مشترك'); return; }
+
+        const curr = parseFloat(document.getElementById('currReading').value);
+        const prev = parseFloat(document.getElementById('prevReading').value);
+        const price = parseFloat(document.getElementById('pricePerKwh').value);
+        
+        if (curr < prev) { alert('القراءة الحالية لا يمكن أن تكون أقل من السابقة'); return; }
+
+        const consumption = curr - prev;
+        const amount = consumption * price;
+        const totalAmount = amount + settings.serviceFee;
+
+        const newBill = {
+            id: nextBillId++,
+            subId: sub.id,
+            tenantName: sub.name,
+            meter: sub.meter,
+            phone: sub.phone,
+            prevReading: prev,
+            currReading: curr,
+            consumption: consumption,
+            price: price,
+            serviceFee: settings.serviceFee,
+            totalAmount: totalAmount,
+            paidAmount: 0,
+            remainingAmount: totalAmount,
+            paid: false,
+            date: new Date().toISOString().split('T')[0]
+        };
+
+        bills.unshift(newBill); // Add to beginning
+        
+        // Update subscriber's last reading
+        const subIndex = subscribers.findIndex(s => s.id === sub.id);
+        subscribers[subIndex].lastReading = curr;
+        
+        saveData();
+        document.getElementById('billForm').reset();
+        document.getElementById('pricePerKwh').value = settings.defaultPrice;
+        renderBills();
+        updateSummary();
+        alert('تم إصدار الفاتورة بنجاح');
+    });
+
+    function saveData() {
+        localStorage.setItem('ah_bills', JSON.stringify(bills));
+        localStorage.setItem('ah_subscribers', JSON.stringify(subscribers));
+        localStorage.setItem('ah_nextBillId', nextBillId);
+    }
+
+    function renderBills() {
+        const list = document.getElementById('billsList');
+        list.innerHTML = '';
+        if (bills.length === 0) {
+            list.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">لا توجد فواتير صادرة.</p>';
+            return;
+        }
+
+        bills.forEach(bill => {
+            const div = document.createElement('div');
+            div.className = 'card';
+            div.innerHTML = `
+                <div class="card-header">
+                    <span>#${bill.id} - ${bill.tenantName}</span>
+                    <span class="status-badge ${bill.paid ? 'status-paid' : 'status-unpaid'}">${bill.paid ? 'مدفوعة' : 'غير مدفوعة'}</span>
+                </div>
+                <div class="card-body">
+                    <div>عداد: <strong>${bill.meter}</strong> | التاريخ: ${bill.date}</div>
+                    <div>القراءات: ${bill.prevReading} ← ${bill.currReading} (الاستهلاك: <strong>${bill.consumption.toFixed(1)}</strong> kW)</div>
+                    <div>الإجمالي: <strong>${bill.totalAmount.toLocaleString()} ريال</strong></div>
+                    ${bill.paid ? `<div>المسدد: ${bill.paidAmount.toLocaleString()} | المتبقي: ${bill.remainingAmount.toLocaleString()}</div>` : ''}
+                </div>
+                <div class="actions">
+                    <button class="btn-success" onclick="printThermalBill(${bill.id})">🖨️ طباعة</button>
+                    <button class="btn-sms" onclick="sendBillSMS(${bill.id})">💬 SMS</button>
+                    ${!bill.paid ? `<button class="btn-warning" onclick="payBill(${bill.id})">💰 تسديد</button>` : ''}
+                    <button class="btn-danger" onclick="deleteBill(${bill.id})">🗑️ حذف</button>
+                </div>
+                <div class="sms-preview" id="preview-${bill.id}" style="display:none;"></div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    // SMS Functionality
+    function generateSMS(bill) {
+        const date = new Date(bill.date).toLocaleDateString('ar-YE');
+        // إنشاء رابط صفحة العميل (بافتراض أن الملفين في نفس المجلد)
+        const currentUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
+        const viewUrl = `${currentUrl}view.html?id=${bill.id}`;
+        
+        return `فواتير الكهرباء - ${settings.companyName}
+المشترك: ${bill.tenantName}
+رقم العداد: ${bill.meter}
+القراءة: ${bill.prevReading} إلى ${bill.currReading}
+الاستهلاك: ${bill.consumption.toFixed(1)} كيلو
+المطلوب: ${bill.totalAmount.toLocaleString()} ريال
+المسدد: ${bill.paidAmount.toLocaleString()}
+المتبقي: ${bill.remainingAmount.toLocaleString()}
+رابط بياناتك: ${viewUrl}`;
+    }
+
+    function sendBillSMS(id) {
+        const bill = bills.find(b => b.id === id);
+        if (!bill) return;
+        const msg = generateSMS(bill);
+        const phone = bill.phone;
+        
+        // Preview first
+        const previewBox = document.getElementById(`preview-${id}`);
+        if (previewBox.style.display === 'none') {
+            previewBox.innerHTML = `<strong>صيغة الرسالة:</strong>\n${msg}`;
+            previewBox.style.display = 'block';
+            if (!confirm('هل تريد إرسال هذه الرسالة الآن؟')) return;
+        }
+
+        const smsUrl = `sms:${phone}?body=${encodeURIComponent(msg)}`;
+        window.open(smsUrl, '_blank');
+    }
+
+    // Payment Logic
+    function payBill(id) {
+        const index = bills.findIndex(b => b.id === id);
+        if (index === -1) return;
+        
+        const amount = prompt(`إجمالي الفاتورة: ${bills[index].totalAmount}\nأدخل المبلغ المسدد:`, bills[index].totalAmount);
+        if (amount === null) return;
+        
+        const paidVal = parseFloat(amount);
+        if (isNaN(paidVal)) return;
+
+        bills[index].paidAmount = paidVal;
+        bills[index].remainingAmount = bills[index].totalAmount - paidVal;
+        if (bills[index].remainingAmount <= 0) {
+            bills[index].paid = true;
+        }
+        
+        saveData();
+        renderBills();
+        updateSummary();
+        alert('تم تسجيل عملية السداد');
+    }
+
+    function deleteBill(id) {
+        if (confirm('هل أنت متأكد من حذف هذه الفاتورة؟')) {
+            bills = bills.filter(b => b.id !== id);
+            saveData();
+            renderBills();
+            updateSummary();
+        }
+    }
+
+    function deleteAllBills() {
+        if (confirm('سيتم حذف جميع الفواتير! هل أنت متأكد؟')) {
+            bills = [];
+            nextBillId = 1;
+            saveData();
+            renderBills();
+            updateSummary();
+        }
+    }
+
+    // Thermal Printing
+    function printThermalBill(id) {
+        const bill = bills.find(b => b.id === id);
+        if (!bill) return;
+
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+            <html>
+            <head>
+                <title>Print Bill</title>
+                <style>
+                    body { font-family: 'Courier New', Courier, monospace; width: 80mm; margin: 0; padding: 5mm; direction: rtl; }
+                    .header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 5px; margin-bottom: 10px; }
+                    .title { font-size: 20px; font-weight: bold; }
+                    .row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 14px; }
+                    .total { border-top: 1px dashed #000; margin-top: 10px; padding-top: 5px; font-weight: bold; font-size: 16px; }
+                    .footer { text-align: center; margin-top: 20px; font-size: 12px; border-top: 1px solid #eee; padding-top: 5px; }
+                    @media print { @page { margin: 0; } body { margin: 0; } }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <div class="title">⚡ ${settings.companyName}</div>
+                    <div>فاتورة كهرباء رقم: ${bill.id}</div>
+                    <div>التاريخ: ${bill.date}</div>
+                </div>
+                <div class="row"><span>المشترك:</span> <span>${bill.tenantName}</span></div>
+                <div class="row"><span>رقم العداد:</span> <span>${bill.meter}</span></div>
+                <div class="row"><span>القراءة السابقة:</span> <span>${bill.prevReading}</span></div>
+                <div class="row"><span>القراءة الحالية:</span> <span>${bill.currReading}</span></div>
+                <div class="row"><span>الاستهلاك:</span> <span>${bill.consumption.toFixed(1)} kW</span></div>
+                <div class="row"><span>سعر الوحدة:</span> <span>${bill.price} ريال</span></div>
+                <div class="row"><span>رسوم الخدمة:</span> <span>${bill.serviceFee} ريال</span></div>
+                <div class="total row"><span>الإجمالي:</span> <span>${bill.totalAmount.toLocaleString()} ريال</span></div>
+                <div class="row"><span>المسدد:</span> <span>${bill.paidAmount.toLocaleString()} ريال</span></div>
+                <div class="row"><span>المتبقي:</span> <span>${bill.remainingAmount.toLocaleString()} ريال</span></div>
+                <div class="footer">شكراً لثقتكم بنا</div>
+                <script>
+                    window.onload = function() { window.print(); setTimeout(function() { window.close(); }, 500); };
+                <\/script>
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+    }
+
+    function printAllBills() {
+        if (bills.length === 0) return alert('لا توجد فواتير للطباعة');
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`<html><head><title>Print All</title><style>
+            body { font-family: 'Courier New', monospace; width: 80mm; margin: 0; padding: 0; direction: rtl; }
+            .bill-page { padding: 5mm; border-bottom: 2px solid #000; page-break-after: always; }
+            .header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 5px; margin-bottom: 10px; }
+            .row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 14px; }
+            .total { border-top: 1px dashed #000; margin-top: 10px; padding-top: 5px; font-weight: bold; }
+        </style></head><body>`);
+        
+        bills.forEach(bill => {
+            printWindow.document.write(`
+                <div class="bill-page">
+                    <div class="header">
+                        <div style="font-size:18px; font-weight:bold;">⚡ ${settings.companyName}</div>
+                        <div>فاتورة رقم: ${bill.id} | ${bill.date}</div>
+                    </div>
+                    <div class="row"><span>المشترك:</span> <span>${bill.tenantName}</span></div>
+                    <div class="row"><span>العداد:</span> <span>${bill.meter}</span></div>
+                    <div class="row"><span>الاستهلاك:</span> <span>${bill.consumption.toFixed(1)} kW</span></div>
+                    <div class="total row"><span>الإجمالي:</span> <span>${bill.totalAmount.toLocaleString()} ريال</span></div>
+                </div>
+            `);
+        });
+        
+        printWindow.document.write(`<script>window.onload = function() { window.print(); setTimeout(function() { window.close(); }, 500); };<\/script></body></html>`);
+        printWindow.document.close();
+    }
+
+    function exportToExcel() {
+        if (!bills.length) return alert('لا بيانات للتصدير');
+        let data = bills.map(b => ({
+            'رقم الفاتورة': b.id,
+            'المشترك': b.tenantName,
+            'رقم العداد': b.meter,
+            'القراءة السابقة': b.prevReading,
+            'القراءة الحالية': b.currReading,
+            'الاستهلاك': b.consumption,
+            'الإجمالي': b.totalAmount,
+            'المسدد': b.paidAmount,
+            'المتبقي': b.remainingAmount,
+            'التاريخ': b.date,
+            'الحالة': b.paid ? 'مدفوع' : 'غير مدفوع'
+        }));
+        let ws = XLSX.utils.json_to_sheet(data);
+        let wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'الفواتير');
+        XLSX.writeFile(wb, `فواتير_${settings.companyName}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    }
+
+    function resetEverything() {
+        if (confirm('هل أنت متأكد تماماً؟ سيتم حذف كل المشتركين وكل الفواتير!')) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+
+    // Start
+    init();
+</script>
+</body>
+</html>
